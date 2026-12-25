@@ -52,6 +52,7 @@ services:
     networks:
       lab:
         ipv4_address: 10.10.10.20
+    stop_grace_period: 3m # it usually takes 15 seconds to save everything, and Docker only waits 10
 
   # The attacker.
   kali:
@@ -65,7 +66,7 @@ services:
       - dc01.corp.internal:10.10.10.10
       - corp.internal:10.10.10.10
     volumes:
-      - ./kali:/lab
+      - ./kali:/lab:ro # read only, so an attack can't change files on your computer
       - attack-times:/results
     networks:
       lab:
@@ -87,7 +88,7 @@ services:
       SPLUNK_PASSWORD: ${SPLUNK_PASSWORD:?run start-lab.cmd first}
     extra_hosts: *domain
     volumes:
-      - ./office:/lab
+      - ./office:/lab:ro
       - ./windows:/windows:ro
       - attack-times:/results
       - ./README.md:/README.md
