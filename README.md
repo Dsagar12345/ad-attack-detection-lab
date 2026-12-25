@@ -79,7 +79,7 @@ docker compose exec kali attack 5
 docker compose exec office report
 ```
 
-`normal-day` lets twelve people do ordinary work, which must not raise an alert. `report` compares the attacks with the alerts and updates the table above.
+`normal-day` lets twelve people and the administrator do ordinary work, which must not raise an alert. `report` compares the attacks with the alerts and updates the table above.
 
 - `docker compose stop` stops the lab, and `start-lab.cmd` starts it again.
 - `docker compose down -v` deletes the domain and the logs, so the next start builds new ones.
@@ -118,5 +118,6 @@ python -m pytest
 
 - This is one domain controller with 19 people. In a big network, the numbers in the rules need tuning, and the lists of domain controllers and decoys need filling in.
 - The weak spots are planted, but each one is a mistake that real companies make.
-- Windows Server is a trial version for 180 days, and Splunk for 60. After that, you can switch Splunk to its free licence, which still searches but no longer raises alerts by itself.
+- Windows Server is a trial version for 180 days, and Splunk for 60. After that, you can switch Splunk to its free licence, which still searches but no longer raises alerts by itself, or ask for a [developer licence](https://dev.splunk.com/enterprise/dev_license), which lasts six months.
+- Nobody can reach the lab from another computer. But its own computers can reach the internet and your home network, like any Docker container. They also share one network, so Kali can reach Splunk. A real company keeps its log server apart.
 - The attacks only work inside this lab, on computers and passwords made for it. Never try them on a network that isn't yours.
