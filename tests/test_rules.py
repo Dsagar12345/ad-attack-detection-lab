@@ -28,38 +28,38 @@ EVENTS = {name: gzip.decompress((ROOT / "tests" / "recordings" / f"{name}.xml.gz
 # The last attack once more, with a name that means something in an alert's JSON.
 TRICKY = "a new admin with a tricky name"
 EVENTS[TRICKY] = EVENTS["this-lab/5-new-domain-admin"].replace(b"CN=it.helpdesk2,", rb'CN=Desk\, \"IT\" \\,')
-INDEXES = {name: f"test_{number}" for number, name in enumerate(EVENTS)}
+
+# Every recording goes into Splunk's index "main", which the lab doesn't use, under a name of its own.
+RUN = f"test-{time.time():.0f}"
+HOSTS = {name: f"{RUN}-{number}" for number, name in enumerate(EVENTS)}
+
+
+def on_recording(rule, name):
+    """The rule stays the same, but reads the recording instead of the live logs."""
+    return rule.replace("`windows_security`", f"index=main host={HOSTS[name]} sourcetype=XmlWinEventLog")
 
 
 def counts():
-    return {row["index"]: int(row["count"]) for row in splunk.search("| tstats count where index=test_* by index")}
+    return {row["host"]: int(row["count"]) for row in splunk.search(f"| tstats count where index=main host={RUN}-* by host")}
 
 
 @pytest.fixture(scope="session", autouse=True)
 def recordings():
-    """Gives every recording an index of its own, and removes them afterwards."""
-    existing = {row["title"] for row in splunk.search("| rest /services/data/indexes | search title=test_* | table title")}
-    for index in existing:
-        splunk.call(f"/services/data/indexes/{index}", method="DELETE")
-    for name, index in INDEXES.items():
-        splunk.call("/services/data/indexes", {"name": index})
-        splunk.call("/services/receivers/simple", body=EVENTS[name], index=index, sourcetype="XmlWinEventLog", host="recording")
+    """Sends the recordings to Splunk and waits until it has all of them."""
+    for name, host in HOSTS.items():
+        splunk.call("/services/receivers/simple", body=EVENTS[name], index="main", sourcetype="XmlWinEventLog", host=host)
 
     # The other networks have domain controllers of their own.
     controllers = {(c["account"], c["address"]) for r in RECORDINGS.values() for c in r.get("domain_controllers", [])}
     rows = " ".join(f'| append [| makeresults | eval account="{account}", address="{address}"]' for account, address in controllers)
     splunk.search(f"| makeresults count=0 {rows} | table account address | outputlookup create_context=user test_domain_controllers.csv")
 
-    expected = {INDEXES[name]: recording["events"] for name, recording in RECORDINGS.items()}
-    expected[INDEXES[TRICKY]] = RECORDINGS["this-lab/5-new-domain-admin"]["events"]
+    expected = {HOSTS[name]: recording["events"] for name, recording in RECORDINGS.items()}
+    expected[HOSTS[TRICKY]] = RECORDINGS["this-lab/5-new-domain-admin"]["events"]
     deadline = time.time() + 60
     while counts() != expected and time.time() < deadline:
         time.sleep(1)
     assert counts() == expected, "Splunk did not split the recordings into the right number of events"
-
-    yield
-    for index in INDEXES.values():
-        splunk.call(f"/services/data/indexes/{index}", method="DELETE")
 
 
 @pytest.fixture(scope="session")
@@ -72,8 +72,7 @@ def rules():
 @pytest.mark.parametrize("rule", RULES)
 @pytest.mark.parametrize("name", RECORDINGS)
 def test_rule(rules, name, rule):
-    # The rule stays the same, but reads the recording instead of the live logs.
-    text = rules[rule].replace("`windows_security`", f"index={INDEXES[name]} sourcetype=XmlWinEventLog")
+    text = on_recording(rules[rule], name)
     if "domain_controllers" in RECORDINGS[name]:
         text = text.replace("lookup domain_controllers ", "lookup test_domain_controllers.csv ")
     found = splunk.search(text)
@@ -85,7 +84,7 @@ def test_rule(rules, name, rule):
 
 def test_tricky_name(rules):
     """An attacker can choose the name of an account, so no name may break an alert."""
-    row, = splunk.search(rules["New domain admin"].replace("`windows_security`", f"index={INDEXES[TRICKY]} sourcetype=XmlWinEventLog"))
+    row, = splunk.search(on_recording(rules["New domain admin"], TRICKY))
     alert = json.loads(row["alert"])
     assert alert["src"] == "10.10.10.30"
     assert alert["detail"] == 'Desk, "IT" \\ was added to Domain Admins, right after the account was created.'
