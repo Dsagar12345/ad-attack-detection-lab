@@ -30,14 +30,14 @@ Each attack starts with what the last one found:
 <!-- results -->
 | Attack | Caught | Alert after | What the alert said |
 | --- | --- | ---: | --- |
-| 1. Password spraying | yes | 31 s | Failed to sign in to 14 accounts. Signed in as rohan.mehta. |
-| 2. AS-REP roasting | yes | 45 s | Got a ticket for old.scanner without knowing the password. It can be used to guess the password offline. |
-| 3. Kerberoasting | yes | 34 s | Asked for tickets to svc_backup, svc_payroll, svc_sql, svc_web. Nobody has a reason to use svc_payroll, which is a decoy. |
-| 4. DCSync | yes | 24 s | Copied passwords from the domain, but this account is not a domain controller. |
-| 5. New domain admin | yes | 14 s | it.helpdesk2 was added to Domain Admins, right after the account was created. |
+| 1. Password spraying | yes | 67 s | Failed to sign in to 17 accounts. Signed in as rohan.mehta. |
+| 2. AS-REP roasting | yes | 30 s | Got a ticket for old.scanner without knowing the password. It can be used to guess the password offline. |
+| 3. Kerberoasting | yes | 19 s | Asked for tickets to svc_backup, svc_payroll, svc_sql, svc_web. Nobody has a reason to use svc_payroll, which is a decoy. |
+| 4. DCSync | yes | 6 s | Copied passwords from the domain, but this account is not a domain controller. |
+| 5. New domain admin | yes | 58 s | it.helpdesk2 was added to Domain Admins, right after the account was created. |
 
 The ordinary work of 13 people left 22 events in the logs and raised no alerts.
-In total, the domain controller sent 333 events (0.4 MB). Measured on 25 December 2026.
+In total, the domain controller sent 321 events (0.4 MB). Measured on 25 December 2026.
 <!-- end results -->
 
 "Alert after" counts from the start of the attack. The rules run once a minute, so up to a minute of it is waiting. Password spraying takes about 40 seconds, so its alert can come while it is still going on.
