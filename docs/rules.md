@@ -21,7 +21,7 @@ All five read the Security log of the domain controller, because every sign-in t
 
 **False alarms.** Many people can share one address, for example behind a VPN. On the day after a password change, that can look like a spray. So can a restart of the domain controller, because in its first seconds it answers every sign-in with "no such user".
 
-**What it misses.** Somebody patient, who tries 4 accounts every 10 minutes, or who uses many addresses.
+**What it misses.** Somebody patient, who tries 4 accounts every 10 minutes, or who uses many addresses. The alert also comes only once in 16 minutes, so it doesn't name a password that is guessed after it. The dashboard does, which is why step 3 below matters.
 
 **If it fires**
 
@@ -59,7 +59,7 @@ All five read the Security log of the domain controller, because every sign-in t
 - It asks for a ticket to `svc_payroll`. No program uses that account. It only exists to be found.
 - It gets a ticket with the old RC4 encryption, for a service that isn't known to need it.
 
-**Why not just look for RC4?** That is [the usual rule](https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_kerberoasting_activity.yml), because RC4 tickets are the easiest to guess and the tools ask for them. But [Microsoft's updates from April 2026](https://support.microsoft.com/kb/5073381) made AES the default, so RC4 is only left where somebody allowed it on purpose. In this lab that is `svc_web`, the old intranet site. A rule that only looks for RC4 would raise an alert whenever somebody opens the intranet, and would miss the other three tickets that the attack takes. Services like that one are listed in [rc4_services.csv](../splunk/ad_attack_detection/lookups/rc4_services.csv).
+**Why not just look for RC4?** That is [the usual rule](https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_kerberoasting_activity.yml), because RC4 tickets are the easiest to guess and the tools ask for them. But [Microsoft's updates from April 2026](https://support.microsoft.com/kb/5073381) made AES the default, so RC4 is only left where somebody allowed it on purpose. The trial version of Windows is older than those updates, so the setup turns the same setting on. In this lab that is `svc_web`, the old intranet site. A rule that only looks for RC4 would raise an alert whenever somebody opens the intranet, and would miss the other three tickets that the attack takes. Services like that one are listed in [rc4_services.csv](../splunk/ad_attack_detection/lookups/rc4_services.csv).
 
 **False alarms.** Monitoring programs and vulnerability scanners do talk to many services. Tickets to ordinary servers are left out, because their account names end in `$` and their passwords are long and random.
 
@@ -85,7 +85,7 @@ By default, Windows doesn't log this for computer accounts at all. [2-set-up-dom
 
 **False alarms.** Some programs really copy the directory, such as Microsoft Entra Connect. Add their account and address to [domain_controllers.csv](../splunk/ad_attack_detection/lookups/domain_controllers.csv). A domain controller also asks itself for a copy now and then, for example after a restart, so its own addresses are in that list too. Its IPv6 address is different in every new lab, so the list accepts any that starts with `fe80::`. Nothing else here can reach it over IPv6, but in a real network, write down the exact address.
 
-**What it misses.** Somebody who is already on a domain controller and copies the database file itself.
+**What it misses.** Somebody who is already on a domain controller and copies the database file itself. Or who signs in with a domain controller's account and copies more than 15 minutes later, because the rule then no longer sees the address.
 
 **If it fires**
 
@@ -103,10 +103,17 @@ By default, Windows doesn't log this for computer accounts at all. [2-set-up-dom
 
 **False alarms.** Real changes by real administrators. There should be few, and each should have a request behind it.
 
-**What it misses.** Power that doesn't come from a group. `svc_backup` in this lab can read every password and isn't in any of them.
+**What it misses.** Power that doesn't come from one of these groups directly. `svc_backup` in this lab can read every password and isn't in any of them. A group can also be a member of another group, and the rule doesn't look inside.
 
 **If it fires**
 
 1. Ask the administrator named in the alert. If they don't know about it, their account is being used by someone else.
 2. Disable the new account and remove it from the group. Don't delete it yet, because its history is evidence.
 3. Look for what came before. Getting this far usually takes one of the other four attacks.
+
+## Names that an attacker chooses
+
+Some of the names in an alert are chosen by the attacker, such as that of a new account, or of their own computer. In an earlier version, a comma or a backslash in such a name cut the alert off, so the dashboard showed neither the time nor what had happened. That didn't even take an attacker, because many companies write names as "Mehta, Rohan".
+
+- `json_object` writes every alert now ([macros.conf](../splunk/ad_attack_detection/default/macros.conf)), so no character in a name can break it. One of the tests tries such a name.
+- When you click an alert, the dashboard searches for its address as plain text (`|s` in [attacks.xml](../splunk/ad_attack_detection/default/data/ui/views/attacks.xml)). Otherwise, a computer's name could change what you search for.

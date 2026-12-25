@@ -50,6 +50,7 @@ Clicking an alert shows everything that its address did. This is the whole break
 
 - **The usual rule for Kerberoasting now misses most of it.** [That rule](https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_kerberoasting_activity.yml) looks for tickets with the old RC4 encryption, but [Microsoft made AES the default in 2026](https://support.microsoft.com/kb/5073381). In this lab, it sees only one of the four stolen tickets. It also raises an alert when Priya from HR opens the intranet, which still needs RC4. The rule here counts how many services one account asks for, and watches a decoy that nobody should use.
 - **A rule for DCSync has to look at the address too.** Domain controllers copy passwords from each other all the time, so [the usual rule](https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_ad_replication_non_machine_account.yml) skips every account whose name ends in `$`, as theirs do. One of the recorded attacks uses the domain controller's own account, and that rule misses it. The rule here notices that the request came from another address.
+- **A name can break an alert.** Attackers choose some of the names in the logs, and many companies write names as "Mehta, Rohan". In an earlier version, that comma cut the alert off, and the dashboard showed neither the time nor who was added. [docs/rules.md](docs/rules.md#names-that-an-attacker-chooses) says how the alerts are written now.
 - **Windows doesn't watch everyone by default.** A new domain controller logs who copies the password database only if it is a user or an administrator, and not if it is a computer account. The setup turns that on for everyone.
 
 ## Run it
@@ -89,7 +90,7 @@ docker compose exec office report
 - **"Incorrect username or password" while downloading.** Docker's saved sign-in has expired. Run `docker logout` and try again.
 - **Windows doesn't get ready.** Its screen is at http://localhost:8006. If it stays on the start logo for ten minutes, run `docker compose restart dc01`. Once the domain controller is on, `docker compose exec office setup-log` shows what the setup did.
 - **"Clock skew too great".** The domain controller's clock is wrong, which can happen when the computer sleeps while the lab is on. Stop the lab and start it again.
-- **An attack raises no alert.** Splunk doesn't repeat the same alert within 15 minutes, so wait that long before you run the same attack again.
+- **An attack raises no alert.** Splunk doesn't repeat the same alert within 16 minutes, so wait that long before you run the same attack again.
 
 ## The rules
 

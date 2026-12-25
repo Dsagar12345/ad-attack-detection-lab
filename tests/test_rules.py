@@ -23,7 +23,12 @@ import splunk  # noqa: E402
 
 RULES = ["Password spraying", "AS-REP roasting", "Kerberoasting", "DCSync", "New domain admin"]
 RECORDINGS = json.loads((ROOT / "tests" / "recordings.json").read_text(encoding="utf-8"))
-INDEXES = {name: f"test_{number}" for number, name in enumerate(RECORDINGS)}
+EVENTS = {name: gzip.decompress((ROOT / "tests" / "recordings" / f"{name}.xml.gz").read_bytes()) for name in RECORDINGS}
+
+# The last attack once more, with a name that means something in an alert's JSON.
+TRICKY = "a new admin with a tricky name"
+EVENTS[TRICKY] = EVENTS["this-lab/5-new-domain-admin"].replace(b"CN=it.helpdesk2,", rb'CN=Desk\, \"IT\" \\,')
+INDEXES = {name: f"test_{number}" for number, name in enumerate(EVENTS)}
 
 
 def counts():
@@ -38,8 +43,7 @@ def recordings():
         splunk.call(f"/services/data/indexes/{index}", method="DELETE")
     for name, index in INDEXES.items():
         splunk.call("/services/data/indexes", {"name": index})
-        events = gzip.decompress((ROOT / "tests" / "recordings" / f"{name}.xml.gz").read_bytes())
-        splunk.call("/services/receivers/simple", body=events, index=index, sourcetype="XmlWinEventLog", host="recording")
+        splunk.call("/services/receivers/simple", body=EVENTS[name], index=index, sourcetype="XmlWinEventLog", host="recording")
 
     # The other networks have domain controllers of their own.
     controllers = {(c["account"], c["address"]) for r in RECORDINGS.values() for c in r.get("domain_controllers", [])}
@@ -47,6 +51,7 @@ def recordings():
     splunk.search(f"| makeresults count=0 {rows} | table account address | outputlookup create_context=user test_domain_controllers.csv")
 
     expected = {INDEXES[name]: recording["events"] for name, recording in RECORDINGS.items()}
+    expected[INDEXES[TRICKY]] = RECORDINGS["this-lab/5-new-domain-admin"]["events"]
     deadline = time.time() + 60
     while counts() != expected and time.time() < deadline:
         time.sleep(1)
@@ -76,3 +81,11 @@ def test_rule(rules, name, rule):
     assert len(found) == len(expected), found
     for row, alert in zip(found, expected):
         assert {key: row.get(key) for key in alert} == alert
+
+
+def test_tricky_name(rules):
+    """An attacker can choose the name of an account, so no name may break an alert."""
+    row, = splunk.search(rules["New domain admin"].replace("`windows_security`", f"index={INDEXES[TRICKY]} sourcetype=XmlWinEventLog"))
+    alert = json.loads(row["alert"])
+    assert alert["src"] == "10.10.10.30"
+    assert alert["detail"] == 'Desk, "IT" \\ was added to Domain Admins, right after the account was created.'

@@ -84,7 +84,7 @@ def main():
         open("/README.md", "w", encoding="utf-8", newline="\n").write(new)
         print("\nREADME.md now shows this.")
     if "**no**" in text:
-        print("Splunk doesn't repeat the same alert within 15 minutes, so wait that long before you run an attack again.")
+        print("Splunk doesn't repeat the same alert within 16 minutes, so wait that long before you run an attack again.")
     for alert in false_alarms:
         print("False alarm:", alert["rule"], alert["src"], alert["account"], alert["detail"])
     sys.exit(1 if false_alarms or "**no**" in text or "not run yet" in text else 0)

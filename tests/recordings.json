@@ -49,7 +49,7 @@
     "events": 106,
     "alerts": {
       "Password spraying": [{"src": "10.0.1.15", "account": null}],
-      "AS-REP roasting": [{"src": "10.0.1.15", "account": ["booker_knox", "connie_meadows", "sherrie_may"]}]
+      "AS-REP roasting": [{"src": "10.0.1.15", "account": "booker_knox"}, {"src": "10.0.1.15", "account": "connie_meadows"}, {"src": "10.0.1.15", "account": "sherrie_may"}]
     }
   },
   "other-networks/password-spraying-ntlm": {
