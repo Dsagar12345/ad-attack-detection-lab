@@ -6,6 +6,8 @@ One command builds a small company network in Docker: a Windows Server 2025 doma
 
 ![The Splunk dashboard with one alert for each of the five attacks](docs/dashboard.png)
 
+My [AI SOC analyst](https://github.com/Dsagar12345/ai-soc-analyst) takes the first look at these alerts. It closes those with a harmless explanation, and writes a report about the others.
+
 ## The attacks
 
 ```mermaid
