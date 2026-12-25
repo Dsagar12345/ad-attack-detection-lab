@@ -1,0 +1,77 @@
+<dashboard version="1.1" theme="dark" refresh="60">
+  <label>Attacks on corp.internal</label>
+  <description>One rule for each attack. The rules run every minute, and alerts show up here.</description>
+  <row>
+    <panel>
+      <single>
+        <title>Password spraying</title>
+        <search><query>index=alerts rule="Password spraying" | stats count</query><earliest>-24h</earliest><latest>now</latest></search>
+        <option name="colorMode">block</option><option name="rangeColors">["0x2f8a5b","0xc23b3b"]</option><option name="rangeValues">[0]</option><option name="useColors">1</option><option name="height">90</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>AS-REP roasting</title>
+        <search><query>index=alerts rule="AS-REP roasting" | stats count</query><earliest>-24h</earliest><latest>now</latest></search>
+        <option name="colorMode">block</option><option name="rangeColors">["0x2f8a5b","0xc23b3b"]</option><option name="rangeValues">[0]</option><option name="useColors">1</option><option name="height">90</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Kerberoasting</title>
+        <search><query>index=alerts rule="Kerberoasting" | stats count</query><earliest>-24h</earliest><latest>now</latest></search>
+        <option name="colorMode">block</option><option name="rangeColors">["0x2f8a5b","0xc23b3b"]</option><option name="rangeValues">[0]</option><option name="useColors">1</option><option name="height">90</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>DCSync</title>
+        <search><query>index=alerts rule="DCSync" | stats count</query><earliest>-24h</earliest><latest>now</latest></search>
+        <option name="colorMode">block</option><option name="rangeColors">["0x2f8a5b","0xc23b3b"]</option><option name="rangeValues">[0]</option><option name="useColors">1</option><option name="height">90</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>New domain admin</title>
+        <search><query>index=alerts rule="New domain admin" | stats count</query><earliest>-24h</earliest><latest>now</latest></search>
+        <option name="colorMode">block</option><option name="rangeColors">["0x2f8a5b","0xc23b3b"]</option><option name="rangeValues">[0]</option><option name="useColors">1</option><option name="height">90</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <table>
+        <title>Alerts in the last 24 hours. Click one to see what its address did.</title>
+        <search><query>index=alerts | sort - first_seen | eval When=strftime(first_seen, "%d %b %H:%M:%S") | rename rule AS Attack, technique AS "ATT&amp;CK", src AS From, account AS Account, detail AS "What happened" | table When Attack "ATT&amp;CK" From Account "What happened"</query><earliest>-24h</earliest><latest>now</latest></search>
+        <option name="count">10</option>
+        <option name="wrap">true</option>
+        <drilldown><set token="from">$row.From$</set></drilldown>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel depends="$from$">
+      <table>
+        <title>Everything from $from$, minute by minute</title>
+        <search>
+          <query>`windows_security` src="$from$" | eval What=case(EventCode=4624, "Signed in", EventCode=4625, "Failed to sign in", EventCode=4768 AND Status="0x0", "Got a sign-in ticket", EventCode=4768 OR EventCode=4771, "Was refused a sign-in ticket", EventCode=4769 AND Status="0x0", "Got a ticket to a service", EventCode=4769, "Was refused a ticket to a service", EventCode=4776 AND Status="0x0", "Password was right", EventCode=4776, "Password was wrong", true(), "Event ".EventCode) | bin _time span=1m | stats count AS Times dc(account) AS Accounts values(account) AS Who values(ServiceName) AS Services BY _time What | sort - _time | eval Who=mvjoin(mvindex(Who, 0, 5), ", ").if(Accounts&gt;6, " and ".(Accounts-6)." more", ""), Services=mvjoin(Services, ", ") | rename _time AS When | eval When=strftime(When, "%d %b %H:%M") | table When What Times Accounts Who Services</query>
+          <earliest>-24h</earliest><latest>now</latest>
+        </search>
+        <option name="count">20</option>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+    <panel rejects="$from$">
+      <chart>
+        <title>Failed sign-ins per minute, by address</title>
+        <search><query>`windows_security` EventCode IN (4625, 4771) src=* | timechart span=1m count BY src limit=5</query><earliest>-60m</earliest><latest>now</latest></search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleX.visibility">collapsed</option>
+        <option name="charting.axisTitleY.visibility">collapsed</option>
+        <option name="charting.legend.placement">bottom</option>
+        <option name="height">220</option>
+      </chart>
+    </panel>
+  </row>
+</dashboard>

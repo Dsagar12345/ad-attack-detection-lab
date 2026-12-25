@@ -1,0 +1,9 @@
+rid,admin_group
+512,Domain Admins
+518,Schema Admins
+519,Enterprise Admins
+544,Administrators
+548,Account Operators
+549,Server Operators
+551,Backup Operators
+,DnsAdmins

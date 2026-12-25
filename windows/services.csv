@@ -1,0 +1,5 @@
+login,spn,password,description
+svc_sql,MSSQLSvc/sql01.corp.internal:1433,60UMCLbyIbhWJ+1Sl5E1lLJVdjx_,Runs the accounts database
+svc_web,HTTP/intranet.corp.internal,aPqNSXdrF1AHe_pRp0PwR4O6HsI-,Runs the intranet site
+svc_backup,backup/files01.corp.internal,Backup@2026,Runs the nightly backup
+svc_payroll,MSSQLSvc/payroll01.corp.internal:1433,wUG4zYqVWIL0Y+ctQEO6B8EZTf6=,Runs the payroll database

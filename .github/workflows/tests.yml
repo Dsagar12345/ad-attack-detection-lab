@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Start Splunk
+        run: |
+          echo "WINDOWS_PASSWORD=not-used-here" > .env
+          echo "SPLUNK_PASSWORD=Test-$RANDOM-$RANDOM" >> .env
+          echo "SPLUNK_TERMS=--accept-sgt-current-at-splunk-com" >> .env
+          docker compose up --detach --build --wait splunk
+      - run: pip install -r tests/requirements.txt
+      - name: Try every rule on every recording
+        run: python -m pytest

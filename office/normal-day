@@ -1,0 +1,21 @@
+#!/bin/bash
+# An ordinary day at the office, in about a minute. None of this may raise an alert.
+people() { sed -n "s/^[^,]*,$1,[^,]*,//p" /windows/people.csv; }   # someone's password
+sign_in() { nxc smb dc01.corp.internal -u "$1" -p "$2" --smb-timeout 10 | tail -1; }
+
+echo "Twelve people sign in, and two of them mistype their password first."
+for login in asha.verma priya.nair karan.malhotra neha.joshi imran.sheikh divya.rao suresh.iyer meera.pillai arjun.singh farah.khan vikram.desai ananya.das; do
+    case $login in neha.joshi | arjun.singh) sign_in $login "$(people $login)x" ;; esac
+    sign_in $login "$(people $login)"
+done
+
+echo "Asha opens the accounts database, and Priya the intranet."
+cd /tmp || exit 1
+impacket-getST -spn MSSQLSvc/sql01.corp.internal:1433 -dc-ip 10.10.10.10 "corp.internal/asha.verma:$(people asha.verma)" | tail -1
+impacket-getST -spn HTTP/intranet.corp.internal -dc-ip 10.10.10.10 "corp.internal/priya.nair:$(people priya.nair)" | tail -1
+
+echo "The administrator adds someone new to the sales team."
+admin="corp.internal/labadmin:$WINDOWS_PASSWORD@dc01.corp.internal"
+impacket-net "$admin" user -remove ritu.saxena > /dev/null 2>&1   # from the last time this ran
+impacket-net "$admin" user -create ritu.saxena -newPasswd 'xK4-vRm82-pTq' | tail -1
+impacket-net "$admin" group -name Sales -join ritu.saxena | tail -1

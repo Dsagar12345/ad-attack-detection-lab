@@ -1,0 +1,3 @@
+#!/bin/bash
+# Shows what the Windows setup wrote down about its work.
+nxc smb dc01.corp.internal -u labadmin -p "$WINDOWS_PASSWORD" --share 'C$' --get-file 'OEM\setup.log' /tmp/setup.log > /dev/null && cat /tmp/setup.log

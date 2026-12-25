@@ -1,0 +1,6 @@
+# The passwords of your own lab
+.env
+
+__pycache__/
+.pytest_cache/
+.venv/

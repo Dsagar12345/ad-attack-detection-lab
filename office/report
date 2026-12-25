@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Compares the attacks you ran with the alerts that Splunk raised, and puts the result in README.md."""
+import json
+import os
+import re
+import sys
+import time
+
+import splunk
+
+ATTACKS = {1: "Password spraying", 2: "AS-REP roasting", 3: "Kerberoasting", 4: "DCSync", 5: "New domain admin"}
+KALI, OFFICE = "10.10.10.30", "10.10.10.40"
+
+
+def last_runs():
+    """The last time each attack was run: {1: {"started": ..., "ended": ...}, ...}"""
+    runs = {}
+    if not os.path.exists("/results/attacks.jsonl"):
+        sys.exit("Run an attack first: docker compose exec kali attack 1")
+    for line in open("/results/attacks.jsonl"):
+        step = json.loads(line)
+        if "started" in step:
+            runs[step["attack"]] = {"started": step["started"], "ended": step["started"]}
+        elif step["attack"] in runs:
+            runs[step["attack"]]["ended"] = step["ended"]
+    return runs
+
+
+def alerts():
+    rows = splunk.search("index=alerts | eval raised=_time | sort 0 raised | table raised rule src account detail")
+    return [{**row, "raised": float(row["raised"])} for row in rows]
+
+
+def table(runs, raised):
+    lines = ["| Attack | Caught | Alert after | What the alert said |", "| --- | --- | ---: | --- |"]
+    for number, name in ATTACKS.items():
+        if number not in runs:
+            lines.append(f"| {number}. {name} | not run yet | | |")
+            continue
+        run = runs[number]
+        hits = [a for a in raised if a["rule"] == name and run["started"] <= a["raised"] <= run["ended"] + 180]
+        if hits:
+            alert = hits[0]
+            lines.append(f"| {number}. {name} | yes | {alert['raised'] - run['started']:.0f} s | {alert['detail']} |")
+        else:
+            lines.append(f"| {number}. {name} | **no** | | |")
+    return lines
+
+
+def main():
+    runs, raised = last_runs(), alerts()
+    lines = table(runs, raised)
+    false_alarms = [a for a in raised if a["src"] != KALI]
+    office = splunk.search(f'`windows_security` src="{OFFICE}" account_type=person | stats count dc(account) AS people')[0]
+    total = splunk.search("index=windows sourcetype=XmlWinEventLog | eval size=len(_raw) | stats count sum(size) AS bytes")[0]
+    lines += [
+        "",
+        f"The ordinary work of {office['people']} people left {office['count']} events in the logs and raised {len(false_alarms) or 'no'} alerts.",
+        f"In total, the domain controller sent {int(total['count']):,} events ({int(total['bytes']) / 1e6:.1f} MB). Measured on {time.strftime('%d %B %Y')}.",
+    ]
+    text = "\n".join(lines)
+    print(text)
+    readme = open("/README.md", encoding="utf-8").read()
+    new = re.sub(r"(<!-- results -->\n).*?(<!-- end results -->)", lambda m: f"{m[1]}{text}\n{m[2]}", readme, flags=re.S)
+    if new != readme:
+        open("/README.md", "w", encoding="utf-8", newline="\n").write(new)
+        print("\nREADME.md now shows this.")
+    if "**no**" in text:
+        print("Splunk needs up to a minute to raise an alert, and doesn't repeat the same one within 15 minutes.")
+    for alert in false_alarms:
+        print("False alarm:", alert["rule"], alert["src"], alert["account"], alert["detail"])
+    sys.exit(1 if false_alarms or "**no**" in text or "not run yet" in text else 0)
+
+
+main()

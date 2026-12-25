@@ -1,0 +1,107 @@
+# The whole lab: a Windows domain controller, an attacker, an office PC and Splunk.
+# start-lab.cmd fills in .env and starts it. Nothing here can be reached from outside your computer.
+name: ad-lab
+
+services:
+  # Windows Server 2025, which installs itself and becomes the domain controller of corp.internal.
+  dc01:
+    image: dockurr/windows:6.06
+    container_name: dc01
+    environment:
+      VERSION: "2025"
+      HOST: DC01
+      USERNAME: labadmin
+      PASSWORD: ${WINDOWS_PASSWORD:?run start-lab.cmd first}
+      RAM_SIZE: 4G
+      CPU_CORES: "1" # with 4, Windows often got stuck while starting: github.com/actions/runner-images/issues/15497
+      DISK_SIZE: 40G
+      VERIFY: "Y"
+      SAMBA: "N" # otherwise the container keeps Windows' own file sharing port for itself
+      IP: 172.30.0.2
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - 127.0.0.1:8006:8006 # its screen, in your browser
+    volumes:
+      - windows-disk:/storage
+      - ./windows:/oem:ro
+    networks:
+      lab:
+        ipv4_address: 10.10.10.10
+    stop_grace_period: 2m
+
+  # Collects the Windows logs, runs the five rules every minute and raises the alerts.
+  splunk:
+    build: ./splunk
+    image: ad-lab-splunk
+    container_name: splunk
+    hostname: splunk
+    environment:
+      SPLUNK_START_ARGS: --accept-license
+      SPLUNK_GENERAL_TERMS: ${SPLUNK_TERMS:?run start-lab.cmd first}
+      SPLUNK_PASSWORD: ${SPLUNK_PASSWORD:?run start-lab.cmd first}
+      TZ: Asia/Kolkata
+    ports:
+      - 127.0.0.1:8000:8000 # the website
+      - 127.0.0.1:8089:8089 # for the tests
+    volumes:
+      - splunk-data:/opt/splunk/var
+    networks:
+      lab:
+        ipv4_address: 10.10.10.20
+
+  # The attacker.
+  kali:
+    build: ./kali
+    image: ad-lab-kali
+    container_name: kali
+    hostname: kali
+    command: sleep infinity
+    init: true
+    extra_hosts: &domain
+      - dc01.corp.internal:10.10.10.10
+      - corp.internal:10.10.10.10
+    volumes:
+      - ./kali:/lab
+      - attack-times:/results
+    networks:
+      lab:
+        ipv4_address: 10.10.10.30
+
+  # An ordinary office computer, for the activity that must not raise an alert.
+  office:
+    image: ad-lab-kali
+    pull_policy: never # it is the image that was just built for kali
+    container_name: office
+    hostname: office
+    command: sleep infinity
+    init: true
+    depends_on:
+      - kali
+    environment:
+      TZ: Asia/Kolkata
+      WINDOWS_PASSWORD: ${WINDOWS_PASSWORD:?run start-lab.cmd first}
+      SPLUNK_PASSWORD: ${SPLUNK_PASSWORD:?run start-lab.cmd first}
+    extra_hosts: *domain
+    volumes:
+      - ./office:/lab
+      - ./windows:/windows:ro
+      - attack-times:/results
+      - ./README.md:/README.md
+    networks:
+      lab:
+        ipv4_address: 10.10.10.40
+
+networks:
+  lab:
+    ipam:
+      config:
+        - subnet: 10.10.10.0/24
+
+volumes:
+  windows-disk:
+  splunk-data:
+  attack-times:

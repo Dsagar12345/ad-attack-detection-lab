@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Waits until the lab is ready, and says what it is doing until then."""
+import os
+import socket
+import subprocess
+import sys
+import time
+
+import splunk
+
+
+def started():
+    """When this container started. The whole lab starts together."""
+    ticks = int(open("/proc/1/stat").read().rsplit(")", 1)[1].split()[19])
+    uptime = float(open("/proc/uptime").read().split()[0])
+    return time.time() - (uptime - ticks / os.sysconf("SC_CLK_TCK"))
+
+
+def directory_answers():
+    try:
+        socket.create_connection(("dc01.corp.internal", 389), timeout=3).close()
+        return True
+    except OSError:
+        return False
+
+
+def accepts_sign_ins():
+    # In its first seconds, the domain controller answers every sign-in with "no such user".
+    command = ["nxc", "smb", "dc01.corp.internal", "-u", "labadmin", "-p", os.environ["WINDOWS_PASSWORD"], "--smb-timeout", "10"]
+    return "[+]" in subprocess.run(command, capture_output=True, text=True).stdout
+
+
+def status():
+    try:
+        new_logs = splunk.search(f"index=windows sourcetype=XmlWinEventLog _index_earliest={started():.0f} | head 1")
+    except (OSError, RuntimeError):
+        return "Splunk is starting."
+    if not directory_answers():
+        return "Windows is starting, or still installing itself. You can watch at http://localhost:8006"
+    if not new_logs:
+        return "The domain controller is on. Waiting for its logs."
+    if not accepts_sign_ins():
+        return "The domain controller is on. Waiting until it accepts sign-ins."
+    return "ready"
+
+
+last = None
+while True:
+    now = status()
+    if now == "ready":
+        print(time.strftime("%H:%M"), "The lab is ready.")
+        break
+    if now != last:
+        print(time.strftime("%H:%M"), now, flush=True)
+        last = now
+    if "--once" in sys.argv:
+        sys.exit(1)
+    time.sleep(10)

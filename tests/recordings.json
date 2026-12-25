@@ -1,0 +1,92 @@
+{
+  "this-lab/normal-day": {
+    "about": "Twelve people sign in, two of them mistype their password, two open a service, and the administrator adds someone to the sales team.",
+    "events": 92,
+    "alerts": {}
+  },
+  "this-lab/domain-controller-at-work": {
+    "about": "Two quiet minutes, in which the domain controller copies from itself over IPv6. An earlier version of the DCSync rule raised a false alarm here.",
+    "events": 40,
+    "alerts": {}
+  },
+  "this-lab/1-password-spraying": {
+    "about": "One password tried on 18 accounts. It works for one of them.",
+    "events": 42,
+    "alerts": {
+      "Password spraying": [{"src": "10.10.10.30", "account": "rohan.mehta", "detail": "Failed to sign in to 17 accounts. Signed in as rohan.mehta."}]
+    }
+  },
+  "this-lab/2-as-rep-roasting": {
+    "about": "A ticket for the old scanner account, which needs no password.",
+    "events": 4,
+    "alerts": {
+      "AS-REP roasting": [{"src": "10.10.10.30", "account": "old.scanner"}]
+    }
+  },
+  "this-lab/3-kerberoasting": {
+    "about": "One ticket for each of the four service accounts. Three have AES encryption, and one RC4.",
+    "events": 9,
+    "alerts": {
+      "Kerberoasting": [{"src": "10.10.10.30", "account": "rohan.mehta", "detail": "Asked for tickets to svc_backup, svc_payroll, svc_sql, svc_web. Nobody has a reason to use svc_payroll, which is a decoy."}]
+    }
+  },
+  "this-lab/4-dcsync": {
+    "about": "The backup account copies the administrator's password hash.",
+    "events": 26,
+    "alerts": {
+      "DCSync": [{"src": "10.10.10.30", "account": "svc_backup"}]
+    }
+  },
+  "this-lab/5-new-domain-admin": {
+    "about": "A new account becomes a Domain Admin right after it was created.",
+    "events": 15,
+    "alerts": {
+      "New domain admin": [{"src": "10.10.10.30", "account": "Administrator", "member": "it.helpdesk2", "detail": "it.helpdesk2 was added to Domain Admins, right after the account was created."}]
+    }
+  },
+  "other-networks/password-spraying-kerberos": {
+    "about": "50 accounts tried over Kerberos with PurpleSharp. Three more needed no password at all.",
+    "events": 106,
+    "alerts": {
+      "Password spraying": [{"src": "10.0.1.15", "account": null}],
+      "AS-REP roasting": [{"src": "10.0.1.15", "account": ["booker_knox", "connie_meadows", "sherrie_may"]}]
+    }
+  },
+  "other-networks/password-spraying-ntlm": {
+    "about": "50 accounts tried over NTLM against another computer, so the domain controller only knows its name.",
+    "events": 100,
+    "alerts": {
+      "Password spraying": [{"src": "WIN-HOST-MVELAZ", "account": null}]
+    }
+  },
+  "other-networks/kerberoasting-rc4": {
+    "about": "A single ticket with the old RC4 encryption.",
+    "events": 1,
+    "alerts": {
+      "Kerberoasting": [{"src": "10.0.1.15", "account": "administrator"}]
+    }
+  },
+  "other-networks/dcsync-as-administrator": {
+    "about": "Mimikatz copies the password database as an administrator.",
+    "events": 11,
+    "domain_controllers": [{"account": "AR-WIN-DC$", "address": "10.0.1.14"}],
+    "alerts": {
+      "DCSync": [{"src": "10.0.1.15", "account": "Administrator"}]
+    }
+  },
+  "other-networks/dcsync-as-domain-controller": {
+    "about": "Impacket copies it with the domain controller's own account, from another address.",
+    "events": 7,
+    "domain_controllers": [{"account": "AR-WIN-DC$", "address": "10.0.1.14"}],
+    "alerts": {
+      "DCSync": [{"src": "10.0.1.30", "account": "AR-WIN-DC$"}]
+    }
+  },
+  "other-networks/new-domain-admins": {
+    "about": "Three accounts become Domain Admins, among other changes to accounts.",
+    "events": 110,
+    "alerts": {
+      "New domain admin": [{"account": "Administrator"}, {"account": "Administrator"}, {"account": "unpriv2"}]
+    }
+  }
+}

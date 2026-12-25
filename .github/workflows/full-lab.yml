@@ -1,0 +1,41 @@
+# Builds the whole lab on GitHub's machine, with a real Windows Server, runs the five attacks
+# and checks that each one raises its alert. Start it by hand under Actions > Full lab.
+name: Full lab
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  attack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Allow virtualization and make room
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - name: Build the lab
+        shell: pwsh
+        timeout-minutes: 60
+        run: ./start-lab.ps1 -AcceptTerms
+      - name: An ordinary day at the office
+        run: docker compose exec -T office normal-day
+      - name: The five attacks
+        run: |
+          for number in 1 2 3 4 5; do
+            docker compose exec -T kali attack $number
+            sleep 70
+          done
+      - name: Check the alerts
+        run: docker compose exec -T office report
+      - name: Show what the Windows setup did
+        if: failure()
+        run: docker compose exec -T office setup-log
