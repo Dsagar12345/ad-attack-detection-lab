@@ -31,6 +31,24 @@ def alerts():
     return [{**row, "raised": float(row["raised"])} for row in rows]
 
 
+def caught(number, run, raised):
+    """The first alert for this attack, or None."""
+    hits = [a for a in raised if a["rule"] == ATTACKS[number] and run["started"] <= a["raised"] <= run["ended"] + 180]
+    return hits[0] if hits else None
+
+
+def all_alerts(runs):
+    """Splunk checks the logs once a minute, so the alert for the last attack may still be on its way."""
+    raised, told = alerts(), False
+    while any(time.time() < run["ended"] + 90 and not caught(number, run, raised) for number, run in runs.items()):
+        if not told:
+            print("Waiting for Splunk's next check of the logs, which takes up to a minute and a half.\n", flush=True)
+            told = True
+        time.sleep(5)
+        raised = alerts()
+    return raised
+
+
 def table(runs, raised):
     lines = ["| Attack | Caught | Alert after | What the alert said |", "| --- | --- | ---: | --- |"]
     for number, name in ATTACKS.items():
@@ -38,9 +56,8 @@ def table(runs, raised):
             lines.append(f"| {number}. {name} | not run yet | | |")
             continue
         run = runs[number]
-        hits = [a for a in raised if a["rule"] == name and run["started"] <= a["raised"] <= run["ended"] + 180]
-        if hits:
-            alert = hits[0]
+        alert = caught(number, run, raised)
+        if alert:
             lines.append(f"| {number}. {name} | yes | {alert['raised'] - run['started']:.0f} s | {alert['detail']} |")
         else:
             lines.append(f"| {number}. {name} | **no** | | |")
@@ -48,7 +65,8 @@ def table(runs, raised):
 
 
 def main():
-    runs, raised = last_runs(), alerts()
+    runs = last_runs()
+    raised = all_alerts(runs)
     lines = table(runs, raised)
     false_alarms = [a for a in raised if a["src"] != KALI]
     office = splunk.search(f'`windows_security` src="{OFFICE}" account_type=person | stats count dc(account) AS people')[0]
@@ -66,7 +84,7 @@ def main():
         open("/README.md", "w", encoding="utf-8", newline="\n").write(new)
         print("\nREADME.md now shows this.")
     if "**no**" in text:
-        print("Splunk needs up to a minute to raise an alert, and doesn't repeat the same one within 15 minutes.")
+        print("Splunk doesn't repeat the same alert within 15 minutes, so wait that long before you run an attack again.")
     for alert in false_alarms:
         print("False alarm:", alert["rule"], alert["src"], alert["account"], alert["detail"])
     sys.exit(1 if false_alarms or "**no**" in text or "not run yet" in text else 0)
